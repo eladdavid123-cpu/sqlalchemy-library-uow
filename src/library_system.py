@@ -187,6 +187,18 @@ class BookRepository(BaseRepository):
                 titles.append(book.title)
         return titles
 
+    def is_on_loan(self, book_id: int) -> bool:
+        """Return True if any member currently holds the book."""
+        return (
+            self.session.query(BorrowingRecord)
+            .filter(
+                BorrowingRecord.book_id == book_id,
+                BorrowingRecord.return_time.is_(None),
+            )
+            .first()
+            is not None
+        )
+
 
 class UnitOfWork(AbstractContextManager):
     """Manages a transactional SQLAlchemy session and exposes repositories."""
@@ -247,6 +259,9 @@ class LibraryService:
             member = uow.member_repo.get_by_id(member_id)
             if member is None:
                 raise ValueError("Member not found in library")
+
+            if uow.book_repo.is_on_loan(book_id):
+                raise ValueError("Book is already on loan")
 
             member.borrow_book(book)
 

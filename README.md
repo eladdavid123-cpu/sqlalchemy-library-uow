@@ -6,7 +6,7 @@ A Python library borrowing system built with **SQLAlchemy ORM** alongside the **
 
 - **Entities (`Book`, `Member`, `BorrowingRecord`)**
   - `Member` serves as the aggregate root and eagerly loads associated `borrowing_records` and `book` relationships.
-  - Enforces up to **5 active (unreturned) borrowed books** per member and blocks borrowing a book already held without return.
+  - Enforces up to **5 active (unreturned) borrowed books** per member and blocks borrowing a book that is already on loan to any member.
   - `BorrowingRecord.return_book()` sets `return_time` and computes overdue fines (30-day grace period, 10 NIS/day base rate, 20 NIS/day for books from `prod_year >= 2020`, and 50% discount for members under age 18).
 - **Repositories (`BaseRepository`, `MemberRepository`, `BookRepository`)**
   - Encapsulate query and persistence operations for members and books.
@@ -25,3 +25,4 @@ A Python library borrowing system built with **SQLAlchemy ORM** alongside the **
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+```
