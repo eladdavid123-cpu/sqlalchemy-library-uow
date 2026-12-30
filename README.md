@@ -2,6 +2,44 @@
 
 A Python library borrowing system built with **SQLAlchemy ORM** alongside the **Repository** and **Unit of Work** patterns. `Member` acts as the aggregate root, managing borrowing limits, duplicate active loans, returns, and overdue fine calculations within per-operation database transactions.
 
+## Schema
+
+```mermaid
+erDiagram
+    Members ||--o{ BorrowingRecords : has
+    Books ||--o{ BorrowingRecords : "appears in"
+    Members {
+        string id PK
+        string first_name
+        string last_name
+        datetime date_of_birth
+    }
+    BorrowingRecords {
+        int id PK
+        string member_id FK
+        int book_id FK
+        datetime borrowing_time
+        datetime return_time "empty while on loan"
+    }
+    Books {
+        int id PK
+        string title
+        string author_name
+        int prod_year
+    }
+```
+
+## How Lending a Book Works
+
+```mermaid
+flowchart LR
+    A[LibraryService] --> B[Open UnitOfWork]
+    B --> C[Load book and member<br/>from the repositories]
+    C --> D{Book available and<br/>under 5 loans?}
+    D -->|yes| E[Add borrowing record] --> F[Commit]
+    D -->|no| G[Raise ValueError] --> H[Rollback]
+```
+
 ## Architecture & Domain Model
 
 - **Entities (`Book`, `Member`, `BorrowingRecord`)**
@@ -26,3 +64,31 @@ python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+## Example
+
+Runs in memory with SQLite, so no database server is needed.
+
+```python
+import datetime
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from src.library_system import Base, LibraryService
+
+engine = create_engine("sqlite://", poolclass=StaticPool)
+Base.metadata.create_all(engine)
+library = LibraryService(sessionmaker(bind=engine))
+
+library.create_member("m1", "Dana", "Levi", datetime.datetime(2000, 5, 1))
+library.create_member("m2", "Noam", "Cohen", datetime.datetime(1998, 1, 1))
+library.create_book("The Hobbit", "J. R. R. Tolkien", 1937)
+
+library.lend_book_to_member("m1", 1)
+library.get_unreturned_books_for_member("m1")   # ['The Hobbit']
+library.return_book_from_member("m1", 1)        # 0.0, returned on time
+```
+
+Calling `lend_book_to_member("m2", 1)` while the book is on loan raises `ValueError: Book is already on loan`.
